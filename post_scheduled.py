@@ -114,6 +114,9 @@ def main():
             img = post.get("images") or post.get("image") or "-"
             print(f"[DRY] {tag} {topic}: 「{post['summary'][:26]}…」 img={img} link={url}")
             continue
+        if not run_date and g.posted_today(token, loc, post["summary"]):
+            print(f"[済] {tag} {topic}: 今日すでに同じ投稿があるため投稿しません")
+            continue
         try:
             st = g.create_post(token, loc, post, images_base)
             print(f"[ok] {tag} {topic}: {st} 「{post['summary'][:20]}…」")

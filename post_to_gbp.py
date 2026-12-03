@@ -58,6 +58,29 @@ def pick_todays_post(posts):
     doy = datetime.date.today().timetuple().tm_yday
     return posts[doy % len(posts)]
 
+def posted_today(token, location_resource, summary):
+    """今日(JST)すでに同じ本文の投稿があれば True。二重投稿の防止用(2026-12-03 追加)。
+    定時実行が遅れた日に手動実行と重なっても 1 本で済ませる。一覧の取得に失敗したら False(投稿を優先)。"""
+    url = f"{API_BASE}/{location_resource}/localPosts?pageSize=20"
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req) as r:
+            posts = json.load(r).get("localPosts", [])
+    except Exception as e:
+        print(f"[warn] 投稿一覧を取得できず重複確認を省略: {e}")
+        return False
+    today = datetime.datetime.now(JST).date()
+    for p in posts:
+        ct = p.get("createTime", "")
+        try:
+            d = datetime.datetime.fromisoformat(ct[:19] + "+00:00").astimezone(JST).date()
+        except ValueError:
+            continue
+        if d == today and (p.get("summary") or "").strip() == summary.strip():
+            return True
+    return False
+
 def create_post(token, location_resource, post, images_base=""):
     url = f"{API_BASE}/{location_resource}/localPosts"
     body = {

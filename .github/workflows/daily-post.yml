@@ -16,16 +16,26 @@ on:
 permissions:
   contents: write
 
+# 同時に 2 本走らせない（手動実行と遅れた定時実行が重なっても順番に処理し、2 本目は重複確認で投稿しない）
+concurrency:
+  group: gbp-daily-post
+  cancel-in-progress: false
+
 jobs:
   post:
     runs-on: ubuntu-latest
+    timeout-minutes: 345
     steps:
       - name: 09:02 JST まで待機（早く起動した分はここで吸収。手動実行時は待たない）
         if: github.event_name == 'schedule'
         run: |
           target=$(TZ=Asia/Tokyo date -d "09:02" +%s)
           now=$(date +%s)
-          if [ "$now" -lt "$target" ]; then
+          # 2026-12-03 修正: 起動が大きく遅れて深夜に始まると、待機が 6 時間の上限を超えて打ち切られた
+          # （12/2 分が未投稿）。待ち時間が 5 時間を超えるときは待たずに投稿する。
+          if [ "$now" -lt "$target" ] && [ $((target - now)) -gt 18000 ]; then
+            echo "待ち時間が 5 時間を超えるため待機なしで投稿します"
+          elif [ "$now" -lt "$target" ]; then
             echo "09:02 JST まで $((target - now)) 秒待機します"
             sleep $((target - now))
           else
