@@ -1,0 +1,35 @@
+name: fetch-reviews
+# 2026-12-08: 自院の GBP 口コミを読み取る(手動実行のみ・読み取りのみ)。
+# 公開リポジトリのため本文はログに出さず、暗号化した成果物だけを残す(保存 1 日)。
+on:
+  workflow_dispatch:
+jobs:
+  reviews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: fetch
+        env:
+          GBP_CLIENT_ID:     ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          LOC_SENRICHUO:     ${{ secrets.LOC_SENRICHUO }}
+          LOC_ESAKA:         ${{ secrets.LOC_ESAKA }}
+          LOC_MINOH:         ${{ secrets.LOC_MINOH }}
+          LOC_LAB:           ${{ secrets.LOC_LAB }}
+        run: python fetch_reviews.py
+      - name: encrypt
+        env:
+          REVIEW_PASS: ${{ secrets.REVIEW_PASS }}
+        run: |
+          test -n "$REVIEW_PASS"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in reviews.json -out reviews.enc -pass env:REVIEW_PASS
+          rm -f reviews.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviews-enc
+          path: reviews.enc
+          retention-days: 1
